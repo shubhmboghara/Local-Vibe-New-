@@ -190,11 +190,16 @@ const refreshClient: AxiosInstance = axios.create({
   },
 })
 
+let refreshGeneration = 0
+
 async function runTokenRefresh(): Promise<boolean> {
   if (!refreshPromise) {
     refreshPromise = refreshClient
       .post("/auth/refresh-token", {})
-      .then(() => true)
+      .then(() => {
+        refreshGeneration += 1
+        return true
+      })
       .catch(() => false)
       .finally(() => {
         refreshPromise = null
@@ -203,9 +208,16 @@ async function runTokenRefresh(): Promise<boolean> {
   return refreshPromise
 }
 
-type RetryableConfig = InternalAxiosRequestConfig & { _retry?: boolean }
+type RetryableConfig = InternalAxiosRequestConfig & {
+  _retry?: boolean
+  _generation?: number
+}
 
 apiClient.interceptors.request.use((config) => {
+  const retryConfig = config as RetryableConfig
+  if (retryConfig._generation === undefined) {
+    retryConfig._generation = refreshGeneration
+  }
   if (isDemoModeActive()) {
     config.adapter = demoAxiosAdapter
   }
@@ -225,8 +237,16 @@ apiClient.interceptors.response.use(
       !shouldSkipRefresh(originalRequest.url)
     ) {
       originalRequest._retry = true
+      // If another in-flight request already refreshed the session, replay without refreshing again.
+      if (
+        originalRequest._generation !== undefined &&
+        originalRequest._generation < refreshGeneration
+      ) {
+        return apiClient(originalRequest)
+      }
       const refreshed = await runTokenRefresh()
       if (refreshed) {
+        originalRequest._generation = refreshGeneration
         return apiClient(originalRequest)
       }
       onSessionExpiredCallback?.()

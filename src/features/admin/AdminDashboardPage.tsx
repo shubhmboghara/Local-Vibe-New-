@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 import { adminApi } from "@/lib/api/admin.api"
 import { queryKeys } from "@/lib/api/queryKeys"
+import { useAuth } from "@/app/providers/AuthProvider"
 import { Avatar } from "@/components/ui/Avatar"
 import { Badge } from "@/components/ui/Badge"
 import { Skeleton } from "@/components/ui/Skeleton"
@@ -22,6 +23,7 @@ import { ErrorState } from "@/components/shared/FeedbackStates"
 import { formatNumber, formatShortDate } from "@/lib/utils/format"
 
 export function AdminDashboardPage() {
+  const { demoRole } = useAuth()
   const dashboardQuery = useQuery({
     queryKey: queryKeys.admin.dashboard,
     queryFn: ({ signal }) => adminApi.getDashboard(signal),
@@ -83,7 +85,17 @@ export function AdminDashboardPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-ink">Dashboard Overview</h1>
           <p className="text-sm text-ink-muted">
-            Live counts and recent activity from <code className="text-xs bg-surface-muted px-1.5 py-0.5 rounded">/api/admin/dashboard</code>.
+            {demoRole ? (
+              "Sample counts and recent activity from UI Preview Mode."
+            ) : (
+              <>
+                Live counts and recent activity from{" "}
+                <code className="text-xs bg-surface-muted px-1.5 py-0.5 rounded">
+                  /api/admin/dashboard
+                </code>
+                .
+              </>
+            )}
           </p>
         </div>
       </header>

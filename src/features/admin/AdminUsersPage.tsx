@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { adminApi } from "@/lib/api/admin.api"
 import { queryKeys } from "@/lib/api/queryKeys"
 import { useDebounce } from "@/hooks/useDebounce"
+import { useAuth } from "@/app/providers/AuthProvider"
 import { Avatar } from "@/components/ui/Avatar"
 import { Badge } from "@/components/ui/Badge"
 import { DropdownMenu } from "@/components/ui/DropdownMenu"
@@ -20,6 +21,7 @@ import type { User, UserRole, UserStatus } from "@/types/api"
 const PAGE_SIZE = 10
 
 export function AdminUsersPage() {
+  const { user: currentUser } = useAuth()
   const queryClient = useQueryClient()
   const [search, setSearch] = useState("")
   const [role, setRole] = useState<UserRole | "all">("all")
@@ -213,13 +215,22 @@ export function AdminUsersPage() {
                     </td>
                   </tr>
                 ) : (
-                  users.map((u) => (
+                  users.map((u) => {
+                    const isSelf = currentUser?._id === u._id
+                    return (
                     <tr key={u._id} className="hover:bg-surface-subtle/40">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5 min-w-[180px]">
                           <Avatar src={u.avatar} name={u.name} size="sm" />
                           <div className="min-w-0">
-                            <p className="font-semibold text-ink truncate">{u.name}</p>
+                            <p className="font-semibold text-ink truncate">
+                              {u.name}
+                              {isSelf && (
+                                <span className="ml-1.5 text-[10px] font-bold uppercase tracking-wide text-forest">
+                                  (You)
+                                </span>
+                              )}
+                            </p>
                             <p className="text-xs text-ink-subtle truncate">{u.email}</p>
                           </div>
                         </div>
@@ -273,6 +284,7 @@ export function AdminUsersPage() {
                             {
                               label: u.role === "admin" ? "Demote to user" : "Promote to admin",
                               icon: <Shield className="h-4 w-4" />,
+                              disabled: isSelf,
                               onClick: () =>
                                 roleMutation.mutate({
                                   userId: u._id,
@@ -293,6 +305,7 @@ export function AdminUsersPage() {
                                   {
                                     label: "Restore active status",
                                     icon: <UserCheck className="h-4 w-4" />,
+                                    disabled: isSelf,
                                     onClick: () =>
                                       setStatusTarget({ user: u, nextStatus: "active" }),
                                   },
@@ -301,6 +314,7 @@ export function AdminUsersPage() {
                                   {
                                     label: "Suspend account",
                                     icon: <UserX className="h-4 w-4" />,
+                                    disabled: isSelf,
                                     onClick: () =>
                                       setStatusTarget({ user: u, nextStatus: "suspended" }),
                                   },
@@ -308,6 +322,7 @@ export function AdminUsersPage() {
                                     label: "Ban account",
                                     icon: <UserX className="h-4 w-4" />,
                                     danger: true,
+                                    disabled: isSelf,
                                     onClick: () =>
                                       setStatusTarget({ user: u, nextStatus: "banned" }),
                                   },
@@ -316,13 +331,14 @@ export function AdminUsersPage() {
                               label: "Delete user & data",
                               icon: <Trash2 className="h-4 w-4" />,
                               danger: true,
+                              disabled: isSelf,
                               onClick: () => setDeleteTarget(u),
                             },
                           ]}
                         />
                       </td>
                     </tr>
-                  ))
+                  )})
                 )}
               </tbody>
             </table>
