@@ -17,6 +17,7 @@ import {
 } from "lucide-react"
 import { useAuth } from "@/app/providers/AuthProvider"
 import { BrandLogo } from "@/components/shared/BrandLogo"
+import { DemoBanner } from "@/components/shared/DemoBanner"
 import { Avatar } from "@/components/ui/Avatar"
 import { Button } from "@/components/ui/Button"
 import { DropdownMenu } from "@/components/ui/DropdownMenu"
@@ -217,6 +218,7 @@ export function CommunityLayout() {
 
       {/* Main Content Area */}
       <main className="flex-1 min-w-0 pb-24 lg:pb-12">
+        <DemoBanner />
         <div className="mx-auto w-full max-w-[1120px] px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
           <Outlet />
         </div>

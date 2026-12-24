@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 import { useAuth } from "@/app/providers/AuthProvider"
 import { BrandLogo } from "@/components/shared/BrandLogo"
+import { DemoBanner } from "@/components/shared/DemoBanner"
 import { Avatar } from "@/components/ui/Avatar"
 import { cn } from "@/lib/utils/format"
 import { toast } from "sonner"
@@ -149,6 +150,8 @@ export function AdminLayout() {
             Exit to app
           </NavLink>
         </header>
+
+        <DemoBanner />
 
         <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-[1400px] w-full mx-auto">
           <Outlet />

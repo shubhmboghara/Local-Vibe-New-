@@ -3,11 +3,18 @@ import { Link, useLocation, useNavigate } from "react-router-dom"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
-import { Eye, EyeOff } from "lucide-react"
+import { Eye, EyeOff, Shield, User } from "lucide-react"
 import { toast } from "sonner"
 import { authApi } from "@/lib/api/auth.api"
 import { ApiClientError } from "@/lib/api/client"
 import { useAuth } from "@/app/providers/AuthProvider"
+import {
+  DEMO_ADMIN_EMAIL,
+  DEMO_USER_EMAIL,
+  isDemoPreviewEnabled,
+  matchDemoEmail,
+  type DemoRole,
+} from "@/lib/demo/demoState"
 import { AuthShell } from "./AuthShell"
 import { Button } from "@/components/ui/Button"
 import { Field, Input } from "@/components/ui/FormControls"
@@ -22,9 +29,10 @@ type LoginFormValues = z.infer<typeof loginSchema>
 export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { setUser } = useAuth()
+  const { setUser, enterDemoMode } = useAuth()
   const [showPassword, setShowPassword] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const demoEnabled = isDemoPreviewEnabled()
 
   const fromPath =
     (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ||
@@ -40,8 +48,24 @@ export function LoginPage() {
     defaultValues: { email: "", password: "" },
   })
 
+  const launchPreview = async (role: DemoRole) => {
+    await enterDemoMode(role)
+    toast.info(
+      role === "admin"
+        ? "Opened Admin Console in UI Preview Mode (sample data)."
+        : "Opened Neighborhood App in UI Preview Mode (sample data)."
+    )
+    navigate(role === "admin" ? "/admin" : "/app/feed", { replace: true })
+  }
+
   const onSubmit = async (values: LoginFormValues) => {
     setFormError(null)
+    const demoRole = matchDemoEmail(values.email)
+    if (demoRole) {
+      await launchPreview(demoRole)
+      return
+    }
+
     try {
       const data = await authApi.login({
         email: values.email.toLowerCase(),
@@ -143,6 +167,53 @@ export function LoginPage() {
           Sign in
         </Button>
       </form>
+
+      {demoEnabled && (
+        <div className="mt-6 border-t border-border pt-5 space-y-3">
+          <div className="space-y-0.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-ink-subtle">
+              Preview UI before connecting backend
+            </p>
+            <p className="text-xs text-ink-muted leading-relaxed">
+              Sample local data only — real API requests are never replaced on error.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-auto py-2.5 px-3 flex-col items-start gap-0.5 text-left"
+              onClick={() => launchPreview("user")}
+            >
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-forest">
+                <User className="h-3.5 w-3.5" />
+                Neighbor preview
+              </span>
+              <span className="text-[11px] font-normal text-ink-subtle">
+                {DEMO_USER_EMAIL}
+              </span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-auto py-2.5 px-3 flex-col items-start gap-0.5 text-left"
+              onClick={() => launchPreview("admin")}
+            >
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-terracotta">
+                <Shield className="h-3.5 w-3.5" />
+                Admin preview
+              </span>
+              <span className="text-[11px] font-normal text-ink-subtle">
+                {DEMO_ADMIN_EMAIL}
+              </span>
+            </Button>
+          </div>
+        </div>
+      )}
     </AuthShell>
   )
 }

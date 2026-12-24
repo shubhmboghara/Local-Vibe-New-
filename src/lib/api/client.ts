@@ -4,6 +4,8 @@ import axios, {
   type AxiosRequestConfig,
   type InternalAxiosRequestConfig,
 } from "axios"
+import { isDemoModeActive } from "@/lib/demo/demoState"
+import { demoAxiosAdapter } from "@/lib/demo/demoAdapter"
 import type { ApiEnvelope } from "@/types/api"
 
 const rawBaseUrl =
@@ -202,6 +204,13 @@ async function runTokenRefresh(): Promise<boolean> {
 }
 
 type RetryableConfig = InternalAxiosRequestConfig & { _retry?: boolean }
+
+apiClient.interceptors.request.use((config) => {
+  if (isDemoModeActive()) {
+    config.adapter = demoAxiosAdapter
+  }
+  return config
+})
 
 apiClient.interceptors.response.use(
   (response) => response,

@@ -1,8 +1,10 @@
-import { Link } from "react-router-dom"
-import { ArrowRight, CalendarDays, MapPin, MessageSquareText, Vote } from "lucide-react"
+import { Link, useNavigate } from "react-router-dom"
+import { ArrowRight, CalendarDays, Eye, MapPin, MessageSquareText, Vote } from "lucide-react"
+import { toast } from "sonner"
 import { BrandLogo } from "@/components/shared/BrandLogo"
 import { Button } from "@/components/ui/Button"
 import { useAuth } from "@/app/providers/AuthProvider"
+import { isDemoPreviewEnabled } from "@/lib/demo/demoState"
 import landingNeighborhood from "@/assets/landing-neighborhood.jpg"
 import communityGathering from "@/assets/community-gathering.jpg"
 
@@ -28,7 +30,15 @@ const FEATURES = [
 ]
 
 export function WelcomePage() {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, enterDemoMode } = useAuth()
+  const navigate = useNavigate()
+  const demoEnabled = isDemoPreviewEnabled()
+
+  const handleOpenPreview = async () => {
+    await enterDemoMode("user")
+    toast.info("Opened Local-Vibe in UI Preview Mode (sample data).")
+    navigate("/app/feed")
+  }
 
   return (
     <div className="min-h-dvh bg-ivory text-ink flex flex-col">
@@ -80,19 +90,31 @@ export function WelcomePage() {
                 Local-Vibe is a quiet, practical community space built for people sharing the same neighborhood. Post local updates, organize weekend events, and decide things together with simple polls.
               </p>
 
-              <div className="flex flex-col sm:flex-row gap-3 pt-1">
-                <Link to={isAuthenticated ? "/app/feed" : "/register"}>
-                  <Button size="lg" className="w-full sm:w-auto px-6">
-                    {isAuthenticated ? "Go to your neighborhood" : "Create your account"}
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </Link>
-                {!isAuthenticated && (
-                  <Link to="/login">
-                    <Button variant="outline" size="lg" className="w-full sm:w-auto px-6">
-                      I already have an account
+              <div className="space-y-3 pt-1">
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <Link to={isAuthenticated ? "/app/feed" : "/register"}>
+                    <Button size="lg" className="w-full sm:w-auto px-6">
+                      {isAuthenticated ? "Go to your neighborhood" : "Create your account"}
+                      <ArrowRight className="h-4 w-4" />
                     </Button>
                   </Link>
+                  {!isAuthenticated && (
+                    <Link to="/login">
+                      <Button variant="outline" size="lg" className="w-full sm:w-auto px-6">
+                        I already have an account
+                      </Button>
+                    </Link>
+                  )}
+                </div>
+                {!isAuthenticated && demoEnabled && (
+                  <button
+                    type="button"
+                    onClick={handleOpenPreview}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-forest hover:text-forest-hover hover:underline"
+                  >
+                    <Eye className="h-3.5 w-3.5 text-terracotta" />
+                    Preview the app UI with sample data (demo mode)
+                  </button>
                 )}
               </div>
             </div>

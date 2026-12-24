@@ -11,6 +11,13 @@ import { useQueryClient } from "@tanstack/react-query"
 import { authApi } from "@/lib/api/auth.api"
 import { usersApi } from "@/lib/api/users.api"
 import { ApiClientError, setOnSessionExpired } from "@/lib/api/client"
+import {
+  clearDemoMode,
+  getDemoMode,
+  setDemoMode,
+  type DemoRole,
+} from "@/lib/demo/demoState"
+import { getActiveDemoUser, resetDemoDb } from "@/lib/demo/demoStore"
 import type { User } from "@/types/api"
 
 interface AuthContextValue {
@@ -18,9 +25,11 @@ interface AuthContextValue {
   isAuthenticated: boolean
   isAdmin: boolean
   isLoading: boolean
+  demoRole: DemoRole | null
   sessionError: string | null
   setUser: (user: User | null) => void
   refreshUser: () => Promise<User | null>
+  enterDemoMode: (role: DemoRole) => Promise<void>
   logout: () => Promise<void>
 }
 
@@ -29,17 +38,42 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const [user, setUserState] = useState<User | null>(null)
+  const [demoRole, setDemoRole] = useState<DemoRole | null>(() => getDemoMode())
   const [isLoading, setIsLoading] = useState(true)
   const [sessionError, setSessionError] = useState<string | null>(null)
 
   const setUser = useCallback((nextUser: User | null) => {
+    clearDemoMode()
+    setDemoRole(null)
     setUserState(nextUser)
     if (nextUser) {
       setSessionError(null)
     }
   }, [])
 
+  const enterDemoMode = useCallback(
+    async (role: DemoRole) => {
+      setDemoMode(role)
+      setDemoRole(role)
+      queryClient.clear()
+      const demoUser = { ...getActiveDemoUser(role) }
+      setUserState(demoUser)
+      setSessionError(null)
+      setIsLoading(false)
+    },
+    [queryClient]
+  )
+
   const refreshUser = useCallback(async (): Promise<User | null> => {
+    const activeDemo = getDemoMode()
+    if (activeDemo) {
+      const demoUser = { ...getActiveDemoUser(activeDemo) }
+      setUserState(demoUser)
+      setDemoRole(activeDemo)
+      setSessionError(null)
+      return demoUser
+    }
+
     try {
       const current = await usersApi.getCurrentUser()
       setUserState(current)
@@ -63,6 +97,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true
     const restoreSession = async () => {
+      const activeDemo = getDemoMode()
+      if (activeDemo) {
+        if (active) {
+          setDemoRole(activeDemo)
+          setUserState({ ...getActiveDemoUser(activeDemo) })
+          setSessionError(null)
+          setIsLoading(false)
+        }
+        return
+      }
+
       try {
         const current = await usersApi.getCurrentUser()
         if (active) {
@@ -94,6 +139,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setOnSessionExpired(() => {
+      clearDemoMode()
+      setDemoRole(null)
       setUserState(null)
       queryClient.clear()
     })
@@ -101,11 +148,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient])
 
   const logout = useCallback(async () => {
+    const wasDemo = getDemoMode() !== null
     try {
-      await authApi.logout()
+      if (!wasDemo) {
+        await authApi.logout()
+      }
     } catch {
       // Clear local session state even if server logout fails due to expired cookie.
     } finally {
+      if (wasDemo) resetDemoDb()
+      clearDemoMode()
+      setDemoRole(null)
       setUserState(null)
       setSessionError(null)
       queryClient.clear()
@@ -118,12 +171,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: Boolean(user),
       isAdmin: user?.role === "admin",
       isLoading,
+      demoRole,
       sessionError,
       setUser,
       refreshUser,
+      enterDemoMode,
       logout,
     }),
-    [user, isLoading, sessionError, setUser, refreshUser, logout]
+    [user, isLoading, demoRole, sessionError, setUser, refreshUser, enterDemoMode, logout]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
