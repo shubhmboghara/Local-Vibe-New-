@@ -10,7 +10,7 @@ import type { ApiEnvelope } from "@/types/api"
 
 const rawBaseUrl =
   (import.meta.env.VITE_API_BASE_URL as string | undefined) ||
-  "http://localhost:780/api"
+  (import.meta.env.DEV ? "http://localhost:780/api" : "/api")
 
 export const API_BASE_URL = rawBaseUrl.replace(/\/+$/, "")
 
@@ -200,7 +200,12 @@ async function runTokenRefresh(): Promise<boolean> {
         refreshGeneration += 1
         return true
       })
-      .catch(() => false)
+      .catch((error: unknown) => {
+        const failure = normalizeApiError(error)
+        if (failure.status === 401 || failure.status === 403) return false
+        // An unavailable server cannot tell us whether the cookie expired.
+        throw failure
+      })
       .finally(() => {
         refreshPromise = null
       })

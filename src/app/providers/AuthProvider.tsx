@@ -96,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true
-    const restoreSession = async () => {
+    const restoreSession = async (retry = true): Promise<void> => {
       const activeDemo = getDemoMode()
       if (activeDemo) {
         if (active) {
@@ -110,22 +110,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       try {
         const current = await usersApi.getCurrentUser()
-        if (active) {
+        if (active && current?._id) {
           setUserState(current)
           setSessionError(null)
         }
       } catch (error) {
         if (!active) return
-        if (error instanceof ApiClientError && error.status === 401) {
-          setUserState(null)
-          setSessionError(null)
-        } else if (error instanceof ApiClientError && error.status === 403) {
-          setUserState(null)
-          setSessionError(error.message)
-        } else if (error instanceof ApiClientError) {
-          setUserState(null)
-          setSessionError(error.message)
+        if (error instanceof ApiClientError && (error.status === 0 || error.status >= 500) && retry) {
+          await new Promise(resolve => setTimeout(resolve, 800))
+          if (active) await restoreSession(false)
+          return
         }
+        setUserState(null)
       } finally {
         if (active) setIsLoading(false)
       }
